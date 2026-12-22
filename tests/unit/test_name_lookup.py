@@ -128,6 +128,8 @@ def _tools(functions=(), symbols=(), address_hits=None, name_index=()):
     tools.get_all_symbols = Mock(return_value=symbols)
     tools._find_candidate_symbols = Mock(side_effect=find_candidate_symbols)
     tools._symbols_from_name_index = Mock(return_value=list(name_index))
+    # Default-name (DAT_...) resolution calls into Ghidra; the integration tests cover it.
+    tools._lookup_dynamic_name = Mock(return_value=[])
     return tools
 
 

@@ -33,7 +33,7 @@ def test_rename_help_lists_edit_subcommands():
     result = runner.invoke(cli, ["rename", "--help"])
 
     assert result.exit_code == 0
-    assert "function" in result.output
+    assert "symbol" in result.output
     assert "variable" in result.output
 
 

@@ -94,7 +94,7 @@ Commands:
   decompile    Decompile a function
   search       Search symbols, code, strings
   list         List binaries, imports, exports, GUI programs
-  rename       Rename functions and variables
+  rename       Rename symbols, functions, and variables
   set          Set types, prototypes, and comments
   open         Open GUI resources
   goto         Navigate the Ghidra GUI
@@ -245,11 +245,11 @@ pyghidra-mcp-cli metadata --binary <binary_name>
 
 ### rename
 
-Rename functions and variables.
+Rename symbols, functions, and variables.
 
-**Rename a function:**
+**Rename a function, label, or other symbol** (default names such as `FUN_00401000` or `DAT_00401000` work too):
 ```bash
-pyghidra-mcp-cli rename function --binary <binary_name> <function_name_or_address> <new_name>
+pyghidra-mcp-cli rename symbol --binary <binary_name> <name_or_address> <new_name>
 ```
 
 **Rename a variable:**

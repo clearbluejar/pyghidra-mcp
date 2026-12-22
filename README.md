@@ -122,7 +122,7 @@ flowchart TD
             Analysis["decompile, xrefs, bytes, callgraph"]
             Search["symbols, strings, code"]
             ProjectOps["import, delete, metadata, list binaries"]
-            Edits["rename function, rename variable, set type, set prototype, set comment"]
+            Edits["rename symbol, rename variable, set type, set prototype, set comment"]
             GuiOnly["GUI only: open program, goto, list open programs, set current program"]
         end
     end
@@ -554,9 +554,7 @@ Per-item errors are returned inline (other targets still succeed):
 
 #### Edit / Mutation Tools
 
-- `rename_function(binary_name: str, name_or_address: str, new_name: str)`: Rename a function by name or address. In GUI mode this runs as a live Ghidra transaction and updates the open program.
-
-- `rename_symbol(binary_name: str, name_or_address: str, new_name: str)`: Rename a symbol by name or address. Unnamed data labels (`DAT_*`) are not found by name, so pass their address instead. In GUI mode this runs as a live Ghidra transaction and updates the open program.
+- `rename_symbol(binary_name: str, name_or_address: str, new_name: str)`: Rename a function, label, or other symbol by name or address. Default names such as `FUN_00401000` or `DAT_00401000` work too, and an address with a function at it renames the function. In GUI mode this runs as a live Ghidra transaction and updates the open program.
 
 - `rename_variable(binary_name: str, function_name_or_address: str, variable_name: str, new_name: str)`: Rename a function parameter or local variable by exact name within a specific function. If the name is missing or ambiguous within that function, the tool returns an error instead of guessing. In GUI mode this runs as a live Ghidra transaction and updates the open program.
 

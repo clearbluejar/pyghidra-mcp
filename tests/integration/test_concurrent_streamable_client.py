@@ -202,7 +202,7 @@ async def invoke_mutation_tools(base_url: str, server_binary_path):
             new_name = f"{old_name}_renamed"
 
             rename_response = await session.call_tool(
-                "rename_function",
+                "rename_symbol",
                 {
                     "binary_name": binary_name,
                     "name_or_address": old_name,

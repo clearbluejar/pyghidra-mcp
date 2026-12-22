@@ -454,27 +454,10 @@ class PyGhidraMcpClient:
         )
         return self._extract_result(result)
 
-    async def rename_function(
-        self, binary_name: str, function_name_or_address: str, new_name: str
-    ) -> dict[str, Any]:
-        """Rename a function."""
-        if not self._connected:
-            raise ClientError("Not connected")
-
-        result = await self._session.call_tool(
-            "rename_function",
-            {
-                "binary_name": binary_name,
-                "name_or_address": function_name_or_address,
-                "new_name": new_name,
-            },
-        )
-        return self._extract_result(result)
-
     async def rename_symbol(
         self, binary_name: str, name_or_address: str, new_name: str
     ) -> dict[str, Any]:
-        """Rename a symbol by name or address. Unnamed DAT_* labels resolve by address only."""
+        """Rename a function, label, or other symbol by name or address."""
         if not self._connected:
             raise ClientError("Not connected")
 
