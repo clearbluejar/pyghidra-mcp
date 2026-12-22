@@ -227,7 +227,7 @@ def test_wait_for_gui_ready_opens_requested_project_when_frontend_is_idle(monkey
     gui_context_module._run_on_swing.assert_called_once()
     project_manager.openProject.assert_called_once_with(locator, True, False)
     project_manager.createProject.assert_not_called()
-    front_end_tool.setActiveProject.assert_not_called()
+    front_end_tool.setActiveProject.assert_called_once_with(opened_project)
 
 
 def test_wait_for_gui_ready_creates_requested_project_when_missing(monkeypatch, tmp_path):
@@ -275,7 +275,7 @@ def test_wait_for_gui_ready_creates_requested_project_when_missing(monkeypatch, 
     gui_context_module._run_on_swing.assert_called_once()
     project_manager.createProject.assert_called_once_with(locator, None, True)
     project_manager.openProject.assert_not_called()
-    front_end_tool.setActiveProject.assert_not_called()
+    front_end_tool.setActiveProject.assert_called_once_with(created_project)
 
 
 def test_wait_for_gui_ready_tolerates_frontend_not_running_yet(monkeypatch, tmp_path):
