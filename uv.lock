@@ -2498,6 +2498,7 @@ dependencies = [
     { name = "ghidrecomp" },
     { name = "mcp", extra = ["cli"] },
     { name = "pyghidra" },
+    { name = "tokenizers" },
 ]
 
 [package.optional-dependencies]
@@ -2549,6 +2550,7 @@ requires-dist = [
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.23.0" },
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=6.2.1" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.11.4" },
+    { name = "tokenizers", specifier = "<1" },
     { name = "tomli", marker = "extra == 'dev'", specifier = ">=2.0.1" },
     { name = "tomli-w", marker = "extra == 'dev'", specifier = ">=1.0.0" },
     { name = "uv", marker = "extra == 'dev'", specifier = ">=0.8.11" },

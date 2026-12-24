@@ -226,29 +226,36 @@ def init_pyghidra_context(  # noqa: C901
             click.echo(f"Error: {e}", err=True)
         sys.exit(0)
 
-    imported_programs: list[str] = []
-    if len(bin_paths) > 0:
-        logger.info(f"Adding new bins: {', '.join(map(str, bin_paths))}")
-        logger.info(f"Importing binaries to {project_directory}")
-        imported_programs = pyghidra_context.import_binaries(bin_paths)
+    try:
+        imported_programs: list[str] = []
+        if len(bin_paths) > 0:
+            logger.info(f"Adding new bins: {', '.join(map(str, bin_paths))}")
+            logger.info(f"Importing binaries to {project_directory}")
+            imported_programs = pyghidra_context.import_binaries(bin_paths)
 
-    if imported_programs or force_analysis or wait_for_analysis:
-        logger.info(f"Analyzing project: {pyghidra_context.project}")
-        pyghidra_context.analyze_project()
-        if wait_for_analysis:
-            if transport != "stdio":
-                pyghidra_context.schedule_startup_indexing(
-                    max_binaries=max(len(pyghidra_context.programs), 1)
-                )
+        if imported_programs or force_analysis or wait_for_analysis:
+            logger.info(f"Analyzing project: {pyghidra_context.project}")
+            pyghidra_context.analyze_project()
+            if wait_for_analysis:
+                if transport != "stdio":
+                    pyghidra_context.schedule_startup_indexing(
+                        max_binaries=max(len(pyghidra_context.programs), 1)
+                    )
+            else:
+                for binary_name in imported_programs:
+                    pyghidra_context.schedule_indexing(binary_name)
         else:
-            for binary_name in imported_programs:
-                pyghidra_context.schedule_indexing(binary_name)
-    else:
-        logger.info("Skipping full-project analysis on startup; using existing project state.")
-        pyghidra_context.schedule_startup_indexing()
+            logger.info("Skipping full-project analysis on startup; using existing project state.")
+            pyghidra_context.schedule_startup_indexing()
 
-    if len(pyghidra_context.list_binaries()) == 0:
-        logger.warning("No binaries were imported and none exist in the project.")
+        if len(pyghidra_context.list_binaries()) == 0:
+            logger.warning("No binaries were imported and none exist in the project.")
+    except Exception:
+        # Release the project before the exception propagates; main() then exits
+        # the process, which would otherwise stay alive on JVM/worker threads.
+        logger.error("Server initialization failed; closing project.")
+        pyghidra_context.close(save=False)
+        raise
 
     mcp._pyghidra_context = pyghidra_context  # type: ignore
     logger.info("Server intialized")
@@ -620,29 +627,46 @@ def main(
         )
         return
 
-    init_pyghidra_context(
-        mcp=mcp,
-        input_paths=input_paths,
-        transport=transport,
-        project_name=project_name,
-        project_directory=project_directory,
-        force_analysis=force_analysis,
-        verbose_analysis=verbose_analysis,
-        no_symbols=no_symbols,
-        gdts=list(gdt),
-        program_options_path=program_options,
-        gzfs_path=gzfs_path,
-        threaded=threaded,
-        max_workers=max_workers,
-        wait_for_analysis=wait_for_analysis,
-        list_project_binaries=list_project_binaries,
-        delete_project_binary=delete_project_binary,
-        pyghidra_mcp_dir=pyghidra_mcp_dir,
-        sym_file_path=sym_file_path,
-        symbols_path=symbols_path,
+    _exit_on_startup_failure(
+        lambda: init_pyghidra_context(
+            mcp=mcp,
+            input_paths=input_paths,
+            transport=transport,
+            project_name=project_name,
+            project_directory=project_directory,
+            force_analysis=force_analysis,
+            verbose_analysis=verbose_analysis,
+            no_symbols=no_symbols,
+            gdts=list(gdt),
+            program_options_path=program_options,
+            gzfs_path=gzfs_path,
+            threaded=threaded,
+            max_workers=max_workers,
+            wait_for_analysis=wait_for_analysis,
+            list_project_binaries=list_project_binaries,
+            delete_project_binary=delete_project_binary,
+            pyghidra_mcp_dir=pyghidra_mcp_dir,
+            sym_file_path=sym_file_path,
+            symbols_path=symbols_path,
+        )
     )
 
     run_headless_server(mcp, transport, host=host, port=port)
+
+
+def _exit_on_startup_failure(init) -> None:
+    """Run startup and terminate the process if it raises.
+
+    A plain uncaught exception leaves the process running, held open by Ghidra
+    JVM and worker threads, so a stdio client waits on initialize() forever.
+    """
+    try:
+        init()
+    except Exception:
+        logger.exception("pyghidra-mcp failed to start.")
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(1)
 
 
 if __name__ == "__main__":
