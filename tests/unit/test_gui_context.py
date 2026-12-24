@@ -77,6 +77,60 @@ def test_list_project_binary_infos_includes_closed_domain_files():
     assert infos[0].strings_indexed is False
 
 
+def _live_program_info(*, analysis_complete, code_collection=None, strings=None):
+    return ProgramInfo(
+        name="sample",
+        program=Mock(),
+        flat_api=None,
+        decompiler_pool=Mock(),
+        metadata={},
+        ghidra_analysis_complete=analysis_complete,
+        code_collection=code_collection,
+        strings=strings,
+    )
+
+
+def _context_with_live_program(program_info):
+    context = GuiPyGhidraContext.__new__(GuiPyGhidraContext)
+    context.programs = {"/folder/sample": program_info}
+    context._programs_lock = threading.RLock()
+    context.refresh_programs = Mock()
+    context.schedule_indexing = Mock()
+
+    domain_file = Mock()
+    domain_file.getPathname.return_value = "/folder/sample"
+    context.list_binary_domain_files = Mock(return_value=[domain_file])
+    return context
+
+
+def test_list_project_binary_infos_retries_indexing_for_analyzed_unindexed_program():
+    context = _context_with_live_program(_live_program_info(analysis_complete=True))
+
+    infos = context.list_project_binary_infos()
+
+    assert infos[0].strings_indexed is False
+    context.schedule_indexing.assert_called_once_with("/folder/sample")
+
+
+def test_list_project_binary_infos_skips_indexing_while_analysis_running():
+    context = _context_with_live_program(_live_program_info(analysis_complete=False))
+
+    context.list_project_binary_infos()
+
+    context.schedule_indexing.assert_not_called()
+
+
+def test_list_project_binary_infos_skips_indexing_when_already_indexed():
+    context = _context_with_live_program(
+        _live_program_info(analysis_complete=True, code_collection=Mock(), strings=[])
+    )
+
+    infos = context.list_project_binary_infos()
+
+    assert infos[0].strings_indexed is True
+    context.schedule_indexing.assert_not_called()
+
+
 def test_refresh_programs_resyncs_existing_program_state():
     context = GuiPyGhidraContext.__new__(GuiPyGhidraContext)
     context._programs_lock = threading.RLock()
@@ -227,7 +281,7 @@ def test_wait_for_gui_ready_opens_requested_project_when_frontend_is_idle(monkey
     gui_context_module._run_on_swing.assert_called_once()
     project_manager.openProject.assert_called_once_with(locator, True, False)
     project_manager.createProject.assert_not_called()
-    front_end_tool.setActiveProject.assert_not_called()
+    front_end_tool.setActiveProject.assert_called_once_with(opened_project)
 
 
 def test_wait_for_gui_ready_creates_requested_project_when_missing(monkeypatch, tmp_path):
@@ -275,7 +329,7 @@ def test_wait_for_gui_ready_creates_requested_project_when_missing(monkeypatch, 
     gui_context_module._run_on_swing.assert_called_once()
     project_manager.createProject.assert_called_once_with(locator, None, True)
     project_manager.openProject.assert_not_called()
-    front_end_tool.setActiveProject.assert_not_called()
+    front_end_tool.setActiveProject.assert_called_once_with(created_project)
 
 
 def test_wait_for_gui_ready_tolerates_frontend_not_running_yet(monkeypatch, tmp_path):

@@ -500,6 +500,14 @@ class GuiPyGhidraContext(IndexingMixin):
             path = str(domain_file.getPathname())
             live_info = live_programs.get(path)
             if live_info is not None:
+                # open_program_in_gui schedules indexing only once; if the program
+                # was not yet analysis-complete at that moment (GUI analysis still
+                # running or tool still settling), retry here so status polling
+                # eventually kicks off indexing. No-op when done or in flight.
+                if live_info.analysis_complete and (
+                    live_info.code_collection is None or live_info.strings is None
+                ):
+                    self.schedule_indexing(path)
                 program_infos.append(
                     ProgramInfoModel(
                         name=path,

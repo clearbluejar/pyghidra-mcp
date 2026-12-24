@@ -52,7 +52,7 @@ def test_client_has_edit_methods():
     from pyghidra_mcp_cli.client import PyGhidraMcpClient
 
     client = PyGhidraMcpClient()
-    assert callable(client.rename_function)
+    assert callable(client.rename_symbol)
     assert callable(client.rename_variable)
     assert callable(client.set_variable_type)
     assert callable(client.set_function_prototype)

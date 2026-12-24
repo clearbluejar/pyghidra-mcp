@@ -282,6 +282,15 @@ class GhidraTools:
             func = fm.getFunctionContaining(addr)
         return func
 
+    def _function_symbol_at(self, text: str) -> "Symbol | None":
+        """The symbol of the function starting at ``text`` read as an address, if any."""
+        try:
+            addr = self.program.getAddressFactory().getAddress(text)
+        except Exception:
+            return None
+        func = self.program.getFunctionManager().getFunctionAt(addr) if addr else None
+        return func.getSymbol() if func else None
+
     def _replace_stubs_with_targets(self, symbols: list["Symbol"], name: str) -> list["Symbol"]:
         """Replace each thunk that carries the looked-up name of the function it jumps to
         (an import's jump stub, say) with that function, so that a name means the real
@@ -410,6 +419,12 @@ class GhidraTools:
         except Exception as e:
             logger.debug(f"'{name_or_address}' is not an address ({e}); searching by name")
 
+        # Default names (DAT_00401000, LAB_..., PTR_..., s_..._00401000) encode their
+        # address, so resolve them there instead of scanning every dynamic symbol.
+        dynamic_matches = self._lookup_dynamic_name(name_or_address)
+        if dynamic_matches:
+            return dynamic_matches
+
         name = name_or_address.lower()
         if dynamic:
             # Dynamic symbols (LAB_, DAT_...) aren't stored, so only a full scan finds
@@ -425,6 +440,18 @@ class GhidraTools:
             candidates = self._symbol_candidates(name, partial)
             matches = _filter_and_sort_matches(candidates, name, partial)
         return self._replace_stubs_with_targets(matches, name)
+
+    def _lookup_dynamic_name(self, name: str) -> list["Symbol"]:
+        """Symbols at the address encoded in a default name, if they still have that name."""
+        from ghidra.program.model.symbol import SymbolUtilities
+
+        addr = SymbolUtilities.parseDynamicName(self.program.getAddressFactory(), name)
+        if addr is None:
+            return []
+        # Once renamed, the old default name no longer refers to the symbol.
+        lowered = name.lower()
+        symbols = self.program.getSymbolTable().getSymbols(addr)
+        return [s for s in symbols if str(s.getName()).lower() == lowered]
 
     def _symbol_candidates(self, name: str, partial: bool) -> list["Symbol"]:
         """Symbols that might match ``name``; the caller checks each one."""
@@ -1149,32 +1176,14 @@ class GhidraTools:
         )
 
     @handle_exceptions
-    def rename_function(self, name_or_address: str, new_name: str) -> dict:
-        from ghidra.program.model.symbol import SourceType
-
-        func = self.find_function(name_or_address)
-        old_name = str(func.getName())
-        address = str(func.getEntryPoint())
-
-        with ghidra_transaction(
-            self.program,
-            f"pyghidra-mcp: rename {old_name} -> {new_name}",
-        ):
-            func.setName(new_name, SourceType.USER_DEFINED)
-
-        self.invalidate_decompiler_cache()
-        return {
-            "address": address,
-            "old_name": old_name,
-            "new_name": new_name,
-        }
-
-    @handle_exceptions
     def rename_symbol(self, name_or_address: str, new_name: str) -> dict:
-        """Rename a symbol by name or address. Unnamed DAT_* labels resolve by address only."""
+        """Rename a symbol or function by name or address, including default names (DAT_*).
+
+        At an address that holds a function and other labels, the function is renamed.
+        """
         from ghidra.program.model.symbol import SourceType
 
-        symbol = self.find_symbol(name_or_address)
+        symbol = self._function_symbol_at(name_or_address) or self.find_symbol(name_or_address)
         old_name = str(symbol.getName())
         address = str(symbol.getAddress())
 
