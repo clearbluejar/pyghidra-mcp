@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 import subprocess
 import sys
@@ -138,8 +139,8 @@ async def test_import_binaries_recursive(
                 "import_binary", {"binary_path": str(filesystem_root)}
             )
             content = response.content[0].text
-            assert '"queued_count": 2' in content
-            assert '"skipped_count": 4' in content
+            assert json.loads(content)["queued_count"] == 2
+            assert json.loads(content)["skipped_count"] == 4
             assert "README.txt" in content
             assert "embedded.zip" in content
             assert "program1.c" in content

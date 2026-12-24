@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 import tempfile
 
@@ -66,7 +67,7 @@ async def test_import_binary(
 
             content = response.content[0].text
             assert test_binary_for_import in content
-            assert '"queued_count": 1' in content
+            assert json.loads(content)["queued_count"] == 1
 
             ready = False
             for _ in range(240):
@@ -100,8 +101,8 @@ async def test_import_raw_binary_single_file(
 
             content = response.content[0].text
             assert raw_blob_for_import in content
-            assert '"queued_count": 0' in content
-            assert '"skipped_count": 1' in content
+            assert json.loads(content)["queued_count"] == 0
+            assert json.loads(content)["skipped_count"] == 1
             assert "no supported Ghidra loader detected" in content
 
             imported = False
